@@ -47,5 +47,11 @@ npx tsx index.ts ./AnotherExport
 
 ## Output Format
 
-Results are appended to `analysis_log.txt` in the following format:
-`[DATE] ID: 123 RELEVANT: YES REASON: [Reasoning] DRAFT/ACTION: [Actionable Content] ORIGINAL: [Original Text]`
+Results are appended to `analysis_log.csv` as a comma-separated values file with the following columns:
+- `Date`: Timestamp of the analysis.
+- `ID`: Telegram message ID.
+- `Relevant`: YES/NO.
+- `Reason`: Short explanation from Gemini.
+- `ActionOutput`: The requested output content (draft email, summary, etc.).
+
+All values are properly escaped for CSV compatibility.

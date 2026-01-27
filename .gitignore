@@ -7,7 +7,7 @@ dist/
 
 # Project specific
 resume.json
-analysis_log.txt
+analysis_log.csv
 .idea/
 
 # OS files

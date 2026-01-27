@@ -32,6 +32,14 @@ function flattenTelegramText(text: any): string {
   return '';
 }
 
+/**
+ * Helper to escape CSV values.
+ */
+function escapeCSV(val: string | number): string {
+  const str = String(val);
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
 async function analyzeMessage(message: any, exportPath: string, genAI: GoogleGenerativeAI, fileManager: GoogleAIFileManager, customPrompt: string) {
   const model = genAI.getGenerativeModel({ model: MODEL_NAME });
   const textContent = flattenTelegramText(message.text);
@@ -129,8 +137,14 @@ async function main() {
   }
 
   console.log(`Starting/Resuming from message ID: ${lastId}`);
-
-  const logPath = 'analysis_log.txt';
+  
+  const logPath = 'analysis_log.csv';
+  
+  // Initialize CSV with headers if it doesn't exist
+  if (!fs.existsSync(logPath)) {
+    const headers = ['Date', 'ID', 'Relevant', 'Reason', 'ActionOutput'].join(',') + '\n';
+    fs.writeFileSync(logPath, headers);
+  }
 
   for (const msg of messages) {
     if (msg.type !== 'message') continue;
@@ -142,12 +156,17 @@ async function main() {
       const analysis = await analyzeMessage(msg, exportPath, genAI, fileManager, customPrompt);
       
       const date = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      const textPreview = flattenTelegramText(msg.text).substring(0, 50).replace(/\n/g, ' ');
-      
       const relevantStr = analysis.isRelevant ? 'YES' : 'NO';
-      const logLine = `[${date}] ID: ${msg.id} RELEVANT: ${relevantStr} REASON: ${analysis.reason} DRAFT/ACTION: ${analysis.actionOutput} ORIGINAL: ${textPreview}\n`;
       
-      fs.appendFileSync(logPath, logLine);
+      const csvLine = [
+        escapeCSV(date),
+        escapeCSV(msg.id),
+        escapeCSV(relevantStr),
+        escapeCSV(analysis.reason),
+        escapeCSV(analysis.actionOutput)
+      ].join(',') + '\n';
+      
+      fs.appendFileSync(logPath, csvLine);
       
       // Update resume.json
       fs.writeFileSync(resumePath, JSON.stringify({ lastId: msg.id }));
