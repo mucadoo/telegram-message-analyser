@@ -1,115 +1,25 @@
 import fs from 'fs';
 import path from 'path';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { GoogleAIFileManager } from '@google/generative-ai/server';
 import dotenv from 'dotenv';
+import { Analyzer } from './src/services/Analyzer.js';
+import { Logger } from './src/services/Logger.js';
+import { sleep } from './src/utils.js';
+import { TelegramMessage, Config } from './src/types.js';
 
 dotenv.config();
 
-// Use Gemini 2.5 Flash as requested
-const MODEL_NAME = 'gemini-2.5-flash';
-
-async function sleep(ms: number) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-/**
- * Telegram text can be a string or an array of objects (entities).
- * Helper function to flatten it into one string.
- */
-function flattenTelegramText(text: any): string {
-  if (typeof text === 'string') {
-    return text;
-  }
-  if (Array.isArray(text)) {
-    return text.map(item => {
-      if (typeof item === 'string') {
-        return item;
-      }
-      return item.text || '';
-    }).join('');
-  }
-  return '';
-}
-
-/**
- * Helper to escape CSV values.
- */
-function escapeCSV(val: string | number): string {
-  const str = String(val);
-  return `"${str.replace(/"/g, '""')}"`;
-}
-
-async function analyzeMessage(message: any, exportPath: string, genAI: GoogleGenerativeAI, fileManager: GoogleAIFileManager, customPrompt: string) {
-  const model = genAI.getGenerativeModel({ model: MODEL_NAME });
-  const textContent = flattenTelegramText(message.text);
-  
-  if (!textContent && !message.photo) {
-    return { isRelevant: false, reason: 'Empty message', actionOutput: '' };
-  }
-
-  let promptParts: any[] = [
-    `Instruction: ${customPrompt}
-
-    Provide a JSON response with the following format:
-    {
-      "isRelevant": boolean,
-      "reason": "string (short explanation)",
-      "actionOutput": "string (The requested output content, if any)"
-    }
-    
-    If the message contains an image, use it for your analysis as well.
-
-    Message Text: ${textContent}`
-  ];
-
-  if (message.photo) {
-    const photoPath = path.join(exportPath, message.photo);
-    if (fs.existsSync(photoPath)) {
-      try {
-        const uploadResult = await fileManager.uploadFile(photoPath, {
-          mimeType: 'image/jpeg', // Telegram photos are usually jpeg
-          displayName: `Message ${message.id} Photo`,
-        });
-        promptParts.push({
-          fileData: {
-            mimeType: uploadResult.file.mimeType,
-            fileUri: uploadResult.file.uri,
-          },
-        });
-      } catch (error) {
-        console.error(`Failed to upload photo for message ${message.id}:`, error);
-      }
-    }
-  }
-
-  const result = await model.generateContent(promptParts);
-  const response = await result.response;
-  const responseText = response.text();
-  
-  // Try to parse JSON from response
-  try {
-    // Robust extraction of JSON from markdown code blocks
-    const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || responseText.match(/```\s*([\s\S]*?)\s*```/);
-    const cleanJson = jsonMatch ? jsonMatch[1].trim() : responseText.trim();
-    
-    const parsed = JSON.parse(cleanJson);
-    return {
-      isRelevant: !!parsed.isRelevant,
-      reason: parsed.reason || '',
-      actionOutput: parsed.actionOutput || ''
-    };
-  } catch (e) {
-    return { isRelevant: false, reason: responseText, actionOutput: '' };
-  }
-}
+const RESUME_PATH = 'resume.json';
+const BATCH_SIZE = 10;
+const INTER_BATCH_DELAY = 5000; // 5 seconds to respect 15 RPM
 
 async function main() {
-  const exportPath = process.argv[2] || process.env.TELEGRAM_EXPORT_PATH;
-  const customPrompt = process.argv[3] || process.env.ANALYSIS_PROMPT;
-  const API_KEY = process.argv[4] || process.env.GOOGLE_GENAI_API_KEY;
+  const config: Config = {
+    exportPath: process.argv[2] || process.env.TELEGRAM_EXPORT_PATH || '',
+    customPrompt: process.argv[3] || process.env.ANALYSIS_PROMPT || '',
+    apiKey: process.argv[4] || process.env.GOOGLE_GENAI_API_KEY || ''
+  };
 
-  if (!exportPath || !customPrompt || !API_KEY) {
+  if (!config.exportPath || !config.customPrompt || !config.apiKey) {
     console.error('Usage: tsx index.ts [path] "[prompt]" [api_key]');
     console.error('Alternatively, set the following in your .env file:');
     console.error('- TELEGRAM_EXPORT_PATH');
@@ -118,72 +28,108 @@ async function main() {
     process.exit(1);
   }
 
-  const genAI = new GoogleGenerativeAI(API_KEY);
-  const fileManager = new GoogleAIFileManager(API_KEY);
-
-  const resultJsonPath = path.join(exportPath, 'result.json');
+  const resultJsonPath = path.join(config.exportPath, 'result.json');
   if (!fs.existsSync(resultJsonPath)) {
-    console.error(`Could not find result.json in ${exportPath}`);
+    console.error(`Could not find result.json in ${config.exportPath}`);
     process.exit(1);
   }
 
   const data = JSON.parse(fs.readFileSync(resultJsonPath, 'utf8'));
-  const messages = data.messages || [];
+  const allMessages: TelegramMessage[] = data.messages || [];
 
-  const resumePath = 'resume.json';
   let lastId = 0;
-  if (fs.existsSync(resumePath)) {
-    lastId = JSON.parse(fs.readFileSync(resumePath, 'utf8')).lastId || 0;
+  if (fs.existsSync(RESUME_PATH)) {
+    lastId = JSON.parse(fs.readFileSync(RESUME_PATH, 'utf8')).lastId || 0;
   }
 
   console.log(`Starting/Resuming from message ID: ${lastId}`);
+
+  const messagesToProcess = allMessages.filter(msg => msg.type === 'message' && msg.id > lastId);
   
-  const logPath = 'analysis_log.csv';
-  
-  // Initialize CSV with headers if it doesn't exist
-  if (!fs.existsSync(logPath)) {
-    const headers = ['Date', 'ID', 'Relevant', 'Reason', 'ActionOutput'].join(',') + '\n';
-    fs.writeFileSync(logPath, headers);
+  if (messagesToProcess.length === 0) {
+    console.log('No new messages to process.');
+    return;
   }
 
-  for (const msg of messages) {
-    if (msg.type !== 'message') continue;
-    if (msg.id <= lastId) continue;
+  const analyzer = new Analyzer(config.apiKey);
+  const logger = new Logger(config.exportPath);
 
-    console.log(`Processing message ID: ${msg.id}`);
+  for (let i = 0; i < messagesToProcess.length; i += BATCH_SIZE) {
+    const batch = messagesToProcess.slice(i, i + BATCH_SIZE);
+    let success = false;
+    let attempts = 0;
+    const maxAttempts = 3;
 
-    try {
-      const analysis = await analyzeMessage(msg, exportPath, genAI, fileManager, customPrompt);
-      
-      const date = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      const relevantStr = analysis.isRelevant ? 'YES' : 'NO';
-      
-      const csvLine = [
-        escapeCSV(date),
-        escapeCSV(msg.id),
-        escapeCSV(relevantStr),
-        escapeCSV(analysis.reason),
-        escapeCSV(analysis.actionOutput)
-      ].join(',') + '\n';
-      
-      fs.appendFileSync(logPath, csvLine);
-      
-      // Update resume.json
-      fs.writeFileSync(resumePath, JSON.stringify({ lastId: msg.id }));
-      
-      console.log(`Processed ${msg.id}: ${relevantStr}`);
+    while (!success && attempts < maxAttempts) {
+      attempts++;
+      if (attempts > 1) {
+        console.log(`Retrying batch (IDs: ${batch[0].id} - ${batch[batch.length - 1].id}) (Attempt ${attempts}/${maxAttempts})...`);
+      } else {
+        console.log(`Processing batch of ${batch.length} messages starting from ID: ${batch[0].id}`);
+      }
 
-      // Rate limiting: 1 request every 8 seconds
-      await sleep(8000);
-    } catch (error) {
-      console.error(`Error processing message ${msg.id}:`, error);
-      // Wait before retry if needed, but here we just continue to next or stop?
-      // Free tier error often means we hit limit.
-      await sleep(10000);
+      try {
+        const results = await analyzer.analyzeBatch(batch, config.exportPath, config.customPrompt);
+
+        for (const result of results) {
+          const msg = batch.find(m => m.id === result.id);
+          if (msg) {
+            logger.logResult(result, msg);
+            console.log(`Processed ${msg.id}: ${result.isRelevant ? 'YES' : 'NO'}`);
+          }
+        }
+
+        const lastBatchId = batch[batch.length - 1].id;
+        fs.writeFileSync(RESUME_PATH, JSON.stringify({ lastId: lastBatchId }));
+        
+        success = true;
+        await sleep(INTER_BATCH_DELAY);
+      } catch (error: any) {
+        console.error(`Error processing batch:`, error.message || error);
+        
+        if (await handleRateLimit(error)) {
+          attempts--; // Don't count rate-limit pauses against maxAttempts
+        } else {
+          await sleep(5000);
+        }
+      }
+    }
+
+    if (!success) {
+      console.error(`❌ Failed batch starting at ${batch[0].id} after ${maxAttempts} attempts. Skipping.`);
     }
   }
 
   console.log('Finished processing messages.');
+}
+
+async function handleRateLimit(error: any): Promise<boolean> {
+  if (error.status === 429) {
+    const errorDetails = error.errorDetails || [];
+    
+    const isDailyLimit = errorDetails.some((detail: any) => 
+      detail.violations?.some((v: any) => v.quotaId?.includes('PerDay'))
+    );
+    
+    if (isDailyLimit) {
+      console.error('❌ Daily quota exceeded for this model. Script will stop.');
+      process.exit(1);
+    }
+
+    const retryInfo = errorDetails.find((d: any) => d['@type']?.includes('RetryInfo'));
+    let waitTime = 10000;
+    if (retryInfo?.retryDelay) {
+      const match = retryInfo.retryDelay.match(/([\d\.]+)s/);
+      if (match) {
+        waitTime = Math.ceil(parseFloat(match[1]) * 1000) + 2000;
+      }
+    }
+    
+    console.log(`Rate limit hit. Waiting ${waitTime / 1000}s before retrying...`);
+    await sleep(waitTime);
+    return true;
+  }
+  return false;
 }
 
 main().catch(console.error);

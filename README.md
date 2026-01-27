@@ -1,15 +1,22 @@
 # Telegram Gemini Analyzer
 
-A CLI tool to analyze Telegram `result.json` exports using Gemini 2.5 Flash.
+A CLI tool to analyze Telegram `result.json` exports using Gemini 2.5 Flash-Lite (optimized for 2026 free tier limits).
 
 ## Features
 - **Dynamic Analysis**: Customizable prompt for relevance and output format via command-line.
 - **Smart Text Parsing**: Flattens Telegram's complex text structure into strings.
 - **Multimodal Analysis**: Uploads and analyzes photos in messages.
+- **Batch Processing**: Processes up to 10 messages per request to optimize daily quota usage.
 - **JSON Output**: Requests structured JSON from Gemini.
 - **Actionable Content**: Generates draft messages, summaries, or any custom output based on your prompt.
-- **Rate Limiting**: Strictly 1 request every 8 seconds (7.5 RPM) for free tier safety.
+- **2026 Optimized Rate Limiting**: 1 request every 5 seconds (respecting the 15 RPM limit while maximizing throughput).
 - **Progress Tracking**: Resumes from the last processed message using `resume.json`.
+
+## 2026 API Limits (Free Tier)
+This tool is configured to use **Gemini 2.5 Flash-Lite**, which provides:
+- **1,000 Requests Per Day (RPD)**
+- **15 Requests Per Minute (RPM)**
+- **Batching**: By processing 10 messages per request, you can analyze up to **10,000 messages per day** for free.
 
 ## Progress Tracking
 
@@ -68,11 +75,19 @@ npx tsx index.ts ./AnotherExport
 
 ## Output Format
 
-Results are appended to `analysis_log.csv` as a comma-separated values file with the following columns:
-- `Date`: Timestamp of the analysis.
-- `ID`: Telegram message ID.
-- `Relevant`: YES/NO.
-- `Reason`: Short explanation from Gemini.
-- `ActionOutput`: The requested output content (draft email, summary, etc.).
+The tool generates two types of output in the project root:
 
-All values are properly escaped for CSV compatibility.
+1.  **analysis_log.csv**: A machine-readable file with the following columns:
+    - `Date`: Timestamp of the analysis.
+    - `ID`: Telegram message ID.
+    - `Relevant`: YES/NO.
+    - `Reason`: Short explanation from Gemini.
+    - `ActionOutput`: The requested output content.
+
+2.  **analysis_log.html**: A human-friendly visual log that includes:
+    - All information from the CSV.
+    - **Image previews** for messages that contain photos.
+    - Color-coded cards for relevant (green) and non-relevant (red) messages.
+    - Professional styling for easy review of the AI's findings.
+
+All values are properly escaped for both CSV and HTML compatibility.
