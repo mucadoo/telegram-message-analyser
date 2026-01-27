@@ -1,46 +1,46 @@
 # Telegram Message Analyzer
 
-A CLI tool to analyze Telegram `result.json` exports. Currently, it only supports Gemini (e.g., Gemini 2.5 Flash-Lite) as the AI provider.
+A powerful CLI tool to analyze Telegram `result.json` exports using AI. It identifies relevant messages based on your custom criteria and generates actionable output (like draft emails or summaries) in both CSV and visual HTML formats.
 
-## Features
-- **Dynamic Analysis**: Customizable prompt for relevance and output format via command-line.
-- **Smart Text Parsing**: Flattens Telegram's complex text structure into strings.
-- **Multimodal Analysis**: Uploads and analyzes photos in messages.
-- **Batch Processing**: Processes multiple messages per request to optimize quota usage.
-- **JSON Output**: Requests structured JSON from the AI provider.
-- **Actionable Content**: Generates draft messages, summaries, or any custom output based on your prompt.
-- **Optimized Rate Limiting**: Intelligent handling of rate limits and retries (default: 1 request every 5 seconds).
-- **Progress Tracking**: Resumes from the last processed message using `resume.json`.
+> **Note**: Currently, this tool exclusively supports [Google Gemini](https://ai.google.dev/) models.
 
-## Progress Tracking
+## 🚀 Features
 
-The script automatically tracks its progress using a file named `resume.json` in the project root. 
+- **Dynamic Analysis**: Fully customizable analysis criteria and output format via natural language prompts.
+- **Multimodal Support**: Automatically uploads and analyzes photos attached to messages.
+- **Batch Processing**: Groups messages into batches (e.g., 10 at a time) to maximize API throughput and stay within free tier limits.
+- **Dual Logging**:
+    - **analysis_log.csv**: Machine-readable data for further processing or spreadsheet analysis.
+    - **analysis_log.html**: A professional, visual dashboard with image previews and color-coded results.
+- **Optimized Rate Limiting**: Built-in retry logic and smart handling of `429 Too Many Requests` errors, including automatic waits based on API feedback.
+- **Progress Tracking**: Persistent state via `resume.json` allows the script to pick up exactly where it left off.
+- **Modular Architecture**: Clean, extensible TypeScript codebase.
 
-- **How it works**: After successfully processing each message, the script saves the message ID to `resume.json`.
-- **Resuming**: When you restart the script, it reads the last processed ID from this file and skips all messages with an ID less than or equal to it. This prevents double-processing (and double-billing/rate-limiting) if the script is interrupted.
-- **Manual Reset**: To re-analyze the entire export from the beginning, simply delete the `resume.json` file.
+## 📁 Project Structure
 
-## How to Export Telegram Data
+```text
+├── src/
+│   ├── services/
+│   │   ├── Analyzer.ts   # Core AI logic and batch processing
+│   │   └── Logger.ts     # CSV and HTML report generation
+│   ├── types.ts          # Centralized TypeScript interfaces
+│   └── utils.ts          # Text parsing and escaping helpers
+├── index.ts              # CLI entry point and orchestration
+├── .env.example          # Template for environment variables
+├── package.json          # Dependencies and scripts
+└── tsconfig.json         # TypeScript configuration
+```
 
-To use this tool, you must export your chat data in JSON format from Telegram Desktop:
+## 🛠️ Setup
 
-1. **Open Telegram Desktop** (this feature is not available on mobile or web).
-2. Go to **Settings** > **Advanced** > **Export Telegram data**.
-3. In the export settings:
-   - Select the types of data you want (e.g., **Personal chats**).
-   - **Photos**: If your analysis prompt involves images, ensure "Photos" is selected.
-   - **Format (CRITICAL)**: Change the "Format" selection from "HTML" to **JSON**.
-4. Click **Export**.
-5. Once finished, Telegram will create a folder (e.g., `ChatExport_2024-01-27`). This folder contains the `result.json` file and the `photos` folder. Use the path to this folder as your `TELEGRAM_EXPORT_PATH`.
-
-## Setup
-
-1. Install dependencies:
+1. **Clone and Install**:
    ```bash
    npm install
    ```
-2. Create a `.env` file with your configuration (optional if using command-line arguments):
-   ```
+
+2. **Configure Environment**:
+   Create a `.env` file in the root directory. You can use the following template:
+   ```env
    GOOGLE_GENAI_API_KEY=your_api_key_here
    TELEGRAM_EXPORT_PATH=./DataExport_Chat
    ANALYSIS_PROMPT="Your custom analysis prompt"
@@ -49,46 +49,69 @@ To use this tool, you must export your chat data in JSON format from Telegram De
    WAIT_TIME=5000
    ```
 
-## Usage
+## 📋 How to Export Telegram Data
 
-You can provide the configuration via command-line arguments or environment variables in `.env`. Command-line arguments take priority.
+To use this tool, you must export your chat data in **JSON** format from Telegram Desktop:
 
-### Option 1: Command-line arguments
+1. **Open Telegram Desktop** (not available on mobile/web).
+2. Go to **Settings** > **Advanced** > **Export Telegram data**.
+3. In the export settings:
+   - Select **Personal chats** or **Groups**.
+   - **Photos**: Ensure "Photos" is selected if you want to analyze images.
+   - **Format (CRITICAL)**: Change "Format" from "HTML" to **JSON**.
+4. Click **Export**.
+5. The export folder (e.g., `ChatExport_2024-01-27`) contains `result.json`. Use this folder path as your `TELEGRAM_EXPORT_PATH`.
+
+## 🚀 Usage
+
+The tool accepts configuration via command-line arguments or `.env` variables. Command-line arguments always take priority.
+
+### CLI Syntax
 ```bash
 npx tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time]
 ```
-Example:
+
+### Examples
+
+**Option 1: Full CLI Arguments**
 ```bash
-npx tsx index.ts ./DataExport_Chat "analyse fruits..." YOUR_API_KEY gemini-2.5-flash-lite 10 5000
+npx tsx index.ts ./MyChat "Analyze for job openings" MY_API_KEY gemini-2.5-flash-lite 10 5000
 ```
 
-### Option 2: Environment variables (.env)
-If you have set the values in your `.env` file, you can simply run:
+**Option 2: Using `.env` (Recommended)**
 ```bash
 npx tsx index.ts
 ```
 
-### Option 3: Mixed
-```bash
-npx tsx index.ts ./AnotherExport "Analyze this" YOUR_KEY gemini-2.5-flash-lite
-```
-(Command-line arguments always take priority over `.env` values.)
+### Configuration Parameters
 
-## Output Format
+| Parameter | Env Variable | Mandatory | Description |
+| :--- | :--- | :---: | :--- |
+| `path` | `TELEGRAM_EXPORT_PATH` | Yes | Path to the Telegram export folder. |
+| `prompt` | `ANALYSIS_PROMPT` | Yes | Instructions for the AI. |
+| `api_key` | `GOOGLE_GENAI_API_KEY` | Yes | Your Google AI Studio API Key. |
+| `model_name` | `MODEL_NAME` | Yes | The Gemini model (e.g., `gemini-1.5-flash`). |
+| `batch_size` | `BATCH_SIZE` | No | Messages per request (Default: `10`). |
+| `wait_time` | `WAIT_TIME` | No | Delay in ms between batches (Default: `5000`). |
 
-The tool generates two types of output in the project root:
+## 💡 Prompt Engineering Examples
 
-1.  **analysis_log.csv**: A machine-readable file with the following columns:
-    - `Date`: Timestamp of the analysis.
-    - `ID`: Telegram message ID.
-    - `Relevant`: YES/NO.
-    - `Reason`: Short explanation from the AI.
-    - `ActionOutput`: The requested output content.
+### Job Search (Professional)
+> "Analyze if the message contains job openings for Full Stack Engineer roles. Requirements: Mid-level or higher; Remote only. Generate a draft application email for each role found."
 
-2.  **analysis_log.html**: A human-friendly visual log that includes:
-    - All information from the CSV.
-    - **Image previews** for messages that contain photos.
-    - Color-coded cards for relevant (green) and non-relevant (red) messages.
-    - Professional styling for easy review of the AI's findings.
+### Summarization
+> "Check if the message contains important technical announcements. If yes, provide a one-sentence summary for a weekly report."
 
-All values are properly escaped for both CSV and HTML compatibility.
+### Expense Tracking
+> "Identify if the message mentions any price or cost. If it does, extract the amount and the item purchased in a format like 'Item: [Item] | Cost: [Amount]'."
+
+## 🔧 Troubleshooting
+
+- **Rate Limits (429 Error)**: If you hit a rate limit, the script will automatically pause and retry. If you hit your **daily quota**, the script will save progress and exit.
+- **Resuming**: Progress is saved in `resume.json`. If you want to restart the analysis from the beginning, delete this file.
+- **Image Errors**: Ensure the `photos/` directory is present in your export folder if your prompt requires image analysis.
+- **JSON Parsing**: The script uses robust regex to extract JSON from AI responses, but very complex or malformed AI output might occasionally fail. These failures are logged and the batch is retried up to 3 times.
+
+## 📄 License
+
+This project is licensed under the ISC License.
