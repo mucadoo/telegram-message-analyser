@@ -11,6 +11,27 @@ A CLI tool to analyze Telegram `result.json` exports using Gemini 2.5 Flash.
 - **Rate Limiting**: Strictly 1 request every 8 seconds (7.5 RPM) for free tier safety.
 - **Progress Tracking**: Resumes from the last processed message using `resume.json`.
 
+## Progress Tracking
+
+The script automatically tracks its progress using a file named `resume.json` in the project root. 
+
+- **How it works**: After successfully processing each message, the script saves the message ID to `resume.json`.
+- **Resuming**: When you restart the script, it reads the last processed ID from this file and skips all messages with an ID less than or equal to it. This prevents double-processing (and double-billing/rate-limiting) if the script is interrupted.
+- **Manual Reset**: To re-analyze the entire export from the beginning, simply delete the `resume.json` file.
+
+## How to Export Telegram Data
+
+To use this tool, you must export your chat data in JSON format from Telegram Desktop:
+
+1. **Open Telegram Desktop** (this feature is not available on mobile or web).
+2. Go to **Settings** > **Advanced** > **Export Telegram data**.
+3. In the export settings:
+   - Select the types of data you want (e.g., **Personal chats**).
+   - **Photos**: If your analysis prompt involves images, ensure "Photos" is selected.
+   - **Format (CRITICAL)**: Change the "Format" selection from "HTML" to **JSON**.
+4. Click **Export**.
+5. Once finished, Telegram will create a folder (e.g., `ChatExport_2024-01-27`). This folder contains the `result.json` file and the `photos` folder. Use the path to this folder as your `TELEGRAM_EXPORT_PATH`.
+
 ## Setup
 
 1. Install dependencies:
