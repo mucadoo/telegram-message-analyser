@@ -1,7 +1,7 @@
 {
-  "name": "telegram-gemini-analyzer",
+  "name": "telegram-message-analyzer",
   "version": "1.0.0",
-  "description": "To make it easy for you to get started with GitLab, here's a list of recommended next steps.",
+  "description": "A CLI tool to analyze Telegram exports using AI.",
   "main": "index.js",
   "type": "module",
   "scripts": {
@@ -10,15 +10,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://gitlab.com/mucadoo/telegram-gemini-analyzer.git"
+    "url": "git+https://gitlab.com/mucadoo/telegram-message-analyzer.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://gitlab.com/mucadoo/telegram-gemini-analyzer/issues"
+    "url": "https://gitlab.com/mucadoo/telegram-message-analyzer/issues"
   },
-  "homepage": "https://gitlab.com/mucadoo/telegram-gemini-analyzer#readme",
+  "homepage": "https://gitlab.com/mucadoo/telegram-message-analyzer#readme",
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
     "dotenv": "^17.2.3"

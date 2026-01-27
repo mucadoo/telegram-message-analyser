@@ -15,18 +15,18 @@ async function main() {
     exportPath: process.argv[2] || process.env.TELEGRAM_EXPORT_PATH || '',
     customPrompt: process.argv[3] || process.env.ANALYSIS_PROMPT || '',
     apiKey: process.argv[4] || process.env.GOOGLE_GENAI_API_KEY || '',
-    modelName: process.argv[5] || process.env.MODEL_NAME || 'gemini-2.5-flash-lite',
+    modelName: process.argv[5] || process.env.MODEL_NAME || '',
     batchSize: parseInt(process.argv[6] || process.env.BATCH_SIZE || '10', 10),
     waitTime: parseInt(process.argv[7] || process.env.WAIT_TIME || '5000', 10)
   };
 
-  if (!config.exportPath || !config.customPrompt || !config.apiKey) {
+  if (!config.exportPath || !config.customPrompt || !config.apiKey || !config.modelName) {
     console.error('Usage: tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time]');
     console.error('Alternatively, set the following in your .env file:');
     console.error('- TELEGRAM_EXPORT_PATH');
     console.error('- ANALYSIS_PROMPT');
     console.error('- GOOGLE_GENAI_API_KEY');
-    console.error('- MODEL_NAME (optional, default: gemini-2.5-flash-lite)');
+    console.error('- MODEL_NAME');
     console.error('- BATCH_SIZE (optional, default: 10)');
     console.error('- WAIT_TIME (optional, default: 5000)');
     process.exit(1);

@@ -72,8 +72,8 @@ export class Analyzer {
       const parsed = JSON.parse(cleanJson);
       return Array.isArray(parsed) ? parsed : [parsed];
     } catch (e) {
-      console.error('Failed to parse Gemini response as JSON:', responseText);
-      throw new Error('Invalid JSON response from Gemini');
+      console.error('Failed to parse AI response as JSON:', responseText);
+      throw new Error('Invalid JSON response from AI');
     }
   }
 }
