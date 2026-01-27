@@ -8,11 +8,12 @@ import { flattenTelegramText } from '../utils.js';
 export class Analyzer {
   private genAI: GoogleGenerativeAI;
   private fileManager: GoogleAIFileManager;
-  private readonly modelName = 'gemini-2.5-flash-lite';
+  private readonly modelName: string;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, modelName: string) {
     this.genAI = new GoogleGenerativeAI(apiKey);
     this.fileManager = new GoogleAIFileManager(apiKey);
+    this.modelName = modelName;
   }
 
   public async analyzeBatch(messages: TelegramMessage[], exportPath: string, customPrompt: string): Promise<AnalysisResult[]> {

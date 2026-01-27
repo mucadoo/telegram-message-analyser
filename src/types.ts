@@ -18,4 +18,7 @@ export interface Config {
   exportPath: string;
   customPrompt: string;
   apiKey: string;
+  modelName: string;
+  batchSize: number;
+  waitTime: number;
 }

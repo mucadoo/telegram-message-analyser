@@ -9,22 +9,26 @@ import { TelegramMessage, Config } from './src/types.js';
 dotenv.config();
 
 const RESUME_PATH = 'resume.json';
-const BATCH_SIZE = 10;
-const INTER_BATCH_DELAY = 5000; // 5 seconds to respect 15 RPM
 
 async function main() {
   const config: Config = {
     exportPath: process.argv[2] || process.env.TELEGRAM_EXPORT_PATH || '',
     customPrompt: process.argv[3] || process.env.ANALYSIS_PROMPT || '',
-    apiKey: process.argv[4] || process.env.GOOGLE_GENAI_API_KEY || ''
+    apiKey: process.argv[4] || process.env.GOOGLE_GENAI_API_KEY || '',
+    modelName: process.argv[5] || process.env.MODEL_NAME || 'gemini-2.5-flash-lite',
+    batchSize: parseInt(process.argv[6] || process.env.BATCH_SIZE || '10', 10),
+    waitTime: parseInt(process.argv[7] || process.env.WAIT_TIME || '5000', 10)
   };
 
   if (!config.exportPath || !config.customPrompt || !config.apiKey) {
-    console.error('Usage: tsx index.ts [path] "[prompt]" [api_key]');
+    console.error('Usage: tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time]');
     console.error('Alternatively, set the following in your .env file:');
     console.error('- TELEGRAM_EXPORT_PATH');
     console.error('- ANALYSIS_PROMPT');
     console.error('- GOOGLE_GENAI_API_KEY');
+    console.error('- MODEL_NAME (optional, default: gemini-2.5-flash-lite)');
+    console.error('- BATCH_SIZE (optional, default: 10)');
+    console.error('- WAIT_TIME (optional, default: 5000)');
     process.exit(1);
   }
 
@@ -51,11 +55,11 @@ async function main() {
     return;
   }
 
-  const analyzer = new Analyzer(config.apiKey);
+  const analyzer = new Analyzer(config.apiKey, config.modelName);
   const logger = new Logger(config.exportPath);
 
-  for (let i = 0; i < messagesToProcess.length; i += BATCH_SIZE) {
-    const batch = messagesToProcess.slice(i, i + BATCH_SIZE);
+  for (let i = 0; i < messagesToProcess.length; i += config.batchSize) {
+    const batch = messagesToProcess.slice(i, i + config.batchSize);
     let success = false;
     let attempts = 0;
     const maxAttempts = 3;
@@ -83,7 +87,7 @@ async function main() {
         fs.writeFileSync(RESUME_PATH, JSON.stringify({ lastId: lastBatchId }));
         
         success = true;
-        await sleep(INTER_BATCH_DELAY);
+        await sleep(config.waitTime);
       } catch (error: any) {
         console.error(`Error processing batch:`, error.message || error);
         

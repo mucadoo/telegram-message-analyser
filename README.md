@@ -50,6 +50,9 @@ To use this tool, you must export your chat data in JSON format from Telegram De
    GOOGLE_GENAI_API_KEY=your_api_key_here
    TELEGRAM_EXPORT_PATH=./DataExport_Chat
    ANALYSIS_PROMPT="Your custom analysis prompt"
+   MODEL_NAME=gemini-2.5-flash-lite
+   BATCH_SIZE=10
+   WAIT_TIME=5000
    ```
 
 ## Usage
@@ -58,7 +61,11 @@ You can provide the configuration via command-line arguments or environment vari
 
 ### Option 1: Command-line arguments
 ```bash
-npx tsx index.ts ./DataExport_Chat "analyse fruits..." YOUR_API_KEY
+npx tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time]
+```
+Example:
+```bash
+npx tsx index.ts ./DataExport_Chat "analyse fruits..." YOUR_API_KEY gemini-2.5-flash-lite 10 5000
 ```
 
 ### Option 2: Environment variables (.env)
