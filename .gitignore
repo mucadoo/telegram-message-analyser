@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+dist/
+
+# Environment variables
+.env
+
+# Project specific
+resume.json
+analysis_log.txt
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
