@@ -44,10 +44,60 @@ export class Logger {
         .photo-container { margin-top: 15px; text-align: center; }
         .photo { max-width: 100%; max-height: 500px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .meta-id { font-weight: bold; color: #34495e; }
+        .controls { background: #fff; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); display: flex; gap: 20px; align-items: center; justify-content: center; position: sticky; top: 10px; z-index: 1000; border: 1px solid #eee; }
+        .control-group { display: flex; align-items: center; gap: 10px; font-size: 0.9em; font-weight: bold; color: #7f8c8d; }
+        select { padding: 8px 12px; border-radius: 6px; border: 1px solid #ddd; background-color: white; color: #333; cursor: pointer; outline: none; }
+        select:focus { border-color: #3498db; }
     </style>
+    <script>
+        function filterMessages() {
+            const filter = document.getElementById('filter').value;
+            const cards = document.querySelectorAll('.message-card');
+            cards.forEach(card => {
+                if (filter === 'all') {
+                    card.style.display = 'block';
+                } else if (filter === 'relevant') {
+                    card.style.display = card.classList.contains('relevant') ? 'block' : 'none';
+                } else if (filter === 'not-relevant') {
+                    card.style.display = card.classList.contains('not-relevant') ? 'block' : 'none';
+                }
+            });
+        }
+
+        function sortMessages() {
+            const order = document.getElementById('sort').value;
+            const container = document.getElementById('log-container');
+            const cards = Array.from(container.querySelectorAll('.message-card'));
+            
+            cards.sort((a, b) => {
+                const dateA = new Date(a.getAttribute('data-date'));
+                const dateB = new Date(b.getAttribute('data-date'));
+                return order === 'asc' ? dateA - dateB : dateB - dateA;
+            });
+            
+            cards.forEach(card => container.appendChild(card));
+        }
+    </script>
 </head>
 <body>
     <h1>Telegram Analysis Log</h1>
+    <div class="controls">
+        <div class="control-group">
+            <label for="filter">Filter:</label>
+            <select id="filter" onchange="filterMessages()">
+                <option value="all">All Messages</option>
+                <option value="relevant">Relevant Only</option>
+                <option value="not-relevant">Not Relevant Only</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label for="sort">Order by Date:</label>
+            <select id="sort" onchange="sortMessages()">
+                <option value="desc">Newest First</option>
+                <option value="asc">Oldest First</option>
+            </select>
+        </div>
+    </div>
     <div id="log-container">
 `;
       fs.writeFileSync(this.htmlPath, htmlHeader);
@@ -55,12 +105,13 @@ export class Logger {
   }
 
   public logResult(result: AnalysisResult, msg: TelegramMessage) {
-    const date = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    // Use message date if available, otherwise fallback to current time
+    const dateStr = msg.date ? String(msg.date).replace('T', ' ') : new Date().toISOString().replace('T', ' ').substring(0, 19);
     const relevantStr = result.isRelevant ? 'YES' : 'NO';
 
     // CSV
     const csvLine = [
-      escapeCSV(date),
+      escapeCSV(dateStr),
       escapeCSV(msg.id),
       escapeCSV(relevantStr),
       escapeCSV(result.reason),
@@ -70,22 +121,31 @@ export class Logger {
 
     // HTML
     const relevantClass = result.isRelevant ? 'relevant' : 'not-relevant';
-    const photoPath = msg.photo ? path.join(this.exportPath, msg.photo).replace(/\\/g, '/') : null;
+    
+    // Convert WSL path to Windows path if necessary (e.g., /mnt/c/ -> C:/)
+    let photoPath = msg.photo ? path.join(this.exportPath, msg.photo).replace(/\\/g, '/') : null;
+    if (photoPath && photoPath.startsWith('/mnt/')) {
+      photoPath = photoPath.replace(/^\/mnt\/([a-z])\//i, (match, drive) => `${drive.toUpperCase()}:/`);
+    }
+
     const photoHtml = photoPath ? `
         <div class="photo-container">
             <img src="${escapeHTML(photoPath)}" class="photo" alt="Message ${msg.id} Photo">
         </div>` : '';
 
+    const actionOutputHtml = result.actionOutput ? `
+            <div class="action-output">${escapeHTML(result.actionOutput)}</div>` : '';
+
     const htmlSnippet = `
-    <div class="message-card ${relevantClass}">
+    <div class="message-card ${relevantClass}" data-date="${escapeHTML(dateStr)}">
         <div class="card-header">
             <span class="meta-id">ID: ${msg.id}</span>
-            <span>${date}</span>
+            <span>${dateStr}</span>
         </div>
         <div class="card-body">
             <span class="status-badge">${relevantStr}</span>
             <div class="reason-box"><strong>Reason:</strong> ${escapeHTML(result.reason)}</div>
-            <div class="action-output">${escapeHTML(result.actionOutput)}</div>
+            ${actionOutputHtml}
             ${photoHtml}
         </div>
     </div>

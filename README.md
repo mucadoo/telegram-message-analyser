@@ -11,7 +11,7 @@ A powerful CLI tool to analyze Telegram `result.json` exports using AI. It ident
 - **Batch Processing**: Groups messages into batches (e.g., 10 at a time) to maximize API throughput and stay within free tier limits.
 - **Dual Logging**:
     - **analysis_log.csv**: Machine-readable data for further processing or spreadsheet analysis.
-    - **analysis_log.html**: A professional, visual dashboard with image previews and color-coded results.
+    - **analysis_log.html**: A professional, visual dashboard with image previews, color-coded results, and built-in filtering/sorting capabilities.
 - **Optimized Rate Limiting**: Built-in retry logic and smart handling of `429 Too Many Requests` errors, including automatic waits based on API feedback.
 - **Progress Tracking**: Persistent state via `resume.json` allows the script to pick up exactly where it left off.
 - **Modular Architecture**: Clean, extensible TypeScript codebase.
