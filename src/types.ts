@@ -21,4 +21,5 @@ export interface Config {
   modelName: string;
   batchSize: number;
   waitTime: number;
+  concurrencyLimit: number;
 }

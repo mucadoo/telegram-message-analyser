@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
+import pLimit from 'p-limit';
 import { Analyzer } from './src/services/Analyzer.js';
 import { Logger } from './src/services/Logger.js';
 import { sleep } from './src/utils.js';
@@ -17,11 +18,12 @@ async function main() {
     apiKey: process.argv[4] || process.env.GOOGLE_GENAI_API_KEY || '',
     modelName: process.argv[5] || process.env.MODEL_NAME || '',
     batchSize: parseInt(process.argv[6] || process.env.BATCH_SIZE || '10', 10),
-    waitTime: parseInt(process.argv[7] || process.env.WAIT_TIME || '5000', 10)
+    waitTime: parseInt(process.argv[7] || process.env.WAIT_TIME || '5000', 10),
+    concurrencyLimit: parseInt(process.argv[8] || process.env.CONCURRENCY_LIMIT || '1', 10)
   };
 
   if (!config.exportPath || !config.customPrompt || !config.apiKey || !config.modelName) {
-    console.error('Usage: tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time]');
+    console.error('Usage: tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time] [concurrency_limit]');
     console.error('Alternatively, set the following in your .env file:');
     console.error('- TELEGRAM_EXPORT_PATH');
     console.error('- ANALYSIS_PROMPT');
@@ -29,6 +31,7 @@ async function main() {
     console.error('- MODEL_NAME');
     console.error('- BATCH_SIZE (optional, default: 10)');
     console.error('- WAIT_TIME (optional, default: 5000)');
+    console.error('- CONCURRENCY_LIMIT (optional, default: 1)');
     process.exit(1);
   }
 
@@ -58,8 +61,34 @@ async function main() {
   const analyzer = new Analyzer(config.apiKey, config.modelName);
   const logger = new Logger(config.exportPath);
 
+  const batches: TelegramMessage[][] = [];
   for (let i = 0; i < messagesToProcess.length; i += config.batchSize) {
-    const batch = messagesToProcess.slice(i, i + config.batchSize);
+    batches.push(messagesToProcess.slice(i, i + config.batchSize));
+  }
+
+  console.log(`Processing ${messagesToProcess.length} messages in ${batches.length} batches (Concurrency: ${config.concurrencyLimit})`);
+
+  const limit = pLimit(config.concurrencyLimit);
+  const completedIndices = new Set<number>();
+  let lastSavedId = lastId;
+
+  const updateResume = () => {
+    let highestContinuousIndex = -1;
+    let i = 0;
+    while (completedIndices.has(i)) {
+      highestContinuousIndex = i;
+      i++;
+    }
+    if (highestContinuousIndex !== -1) {
+      const lastMsgId = batches[highestContinuousIndex][batches[highestContinuousIndex].length - 1].id;
+      if (lastMsgId > lastSavedId) {
+        fs.writeFileSync(RESUME_PATH, JSON.stringify({ lastId: lastMsgId }));
+        lastSavedId = lastMsgId;
+      }
+    }
+  };
+
+  const processBatchTask = async (batch: TelegramMessage[], batchIndex: number): Promise<void> => {
     let success = false;
     let attempts = 0;
     const maxAttempts = 3;
@@ -67,9 +96,9 @@ async function main() {
     while (!success && attempts < maxAttempts) {
       attempts++;
       if (attempts > 1) {
-        console.log(`Retrying batch (IDs: ${batch[0].id} - ${batch[batch.length - 1].id}) (Attempt ${attempts}/${maxAttempts})...`);
+        console.log(`Retrying batch ${batchIndex + 1}/${batches.length} (IDs: ${batch[0].id} - ${batch[batch.length - 1].id}) (Attempt ${attempts}/${maxAttempts})...`);
       } else {
-        console.log(`Processing batch of ${batch.length} messages starting from ID: ${batch[0].id}`);
+        console.log(`Processing batch ${batchIndex + 1}/${batches.length} of ${batch.length} messages (Start ID: ${batch[0].id})`);
       }
 
       try {
@@ -83,13 +112,16 @@ async function main() {
           }
         }
 
-        const lastBatchId = batch[batch.length - 1].id;
-        fs.writeFileSync(RESUME_PATH, JSON.stringify({ lastId: lastBatchId }));
+        completedIndices.add(batchIndex);
+        updateResume();
         
         success = true;
-        await sleep(config.waitTime);
+        // Apply wait time after successful batch processing
+        if (config.waitTime > 0) {
+          await sleep(config.waitTime);
+        }
       } catch (error: any) {
-        console.error(`Error processing batch:`, error.message || error);
+        console.error(`Error processing batch ${batchIndex + 1}:`, error.message || error);
         
         if (await handleRateLimit(error)) {
           attempts--; // Don't count rate-limit pauses against maxAttempts
@@ -100,9 +132,12 @@ async function main() {
     }
 
     if (!success) {
-      console.error(`❌ Failed batch starting at ${batch[0].id} after ${maxAttempts} attempts. Skipping.`);
+      console.error(`❌ Failed batch ${batchIndex + 1} starting at ${batch[0].id} after ${maxAttempts} attempts. Skipping.`);
     }
-  }
+  };
+
+  const tasks = batches.map((batch, index) => limit(() => processBatchTask(batch, index)));
+  await Promise.all(tasks);
 
   console.log('Finished processing messages.');
 }

@@ -47,6 +47,7 @@ A powerful CLI tool to analyze Telegram `result.json` exports using AI. It ident
    MODEL_NAME=gemini-2.5-flash-lite
    BATCH_SIZE=10
    WAIT_TIME=5000
+   CONCURRENCY_LIMIT=1
    ```
 
 ## 📋 How to Export Telegram Data
@@ -68,14 +69,14 @@ The tool accepts configuration via command-line arguments or `.env` variables. C
 
 ### CLI Syntax
 ```bash
-npx tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time]
+npx tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time] [concurrency_limit]
 ```
 
 ### Examples
 
 **Option 1: Full CLI Arguments**
 ```bash
-npx tsx index.ts ./MyChat "Analyze for job openings" MY_API_KEY gemini-2.5-flash-lite 10 5000
+npx tsx index.ts ./MyChat "Analyze for job openings" MY_API_KEY gemini-2.5-flash-lite 10 5000 2
 ```
 
 **Option 2: Using `.env` (Recommended)**
@@ -93,6 +94,7 @@ npx tsx index.ts
 | `model_name` | `MODEL_NAME` | Yes | The Gemini model (e.g., `gemini-1.5-flash`). |
 | `batch_size` | `BATCH_SIZE` | No | Messages per request (Default: `10`). |
 | `wait_time` | `WAIT_TIME` | No | Delay in ms between batches (Default: `5000`). |
+| `concurrency_limit` | `CONCURRENCY_LIMIT` | No | Simultaneous batch requests (Default: `1`). |
 
 ## 💡 Prompt Engineering Examples
 
