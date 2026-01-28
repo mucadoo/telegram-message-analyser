@@ -30,7 +30,7 @@ export class Analyzer {
         "id": number,
         "isRelevant": boolean,
         "reason": "string (short explanation)",
-        "actionOutput": "string (The requested output content, if any)"
+        "actionOutput": "string (The requested output content. You MUST return a plain string here, NOT an object or array. If the instruction requires multiple pieces of information or mentions multiple roles, combine them all into this single string with clear formatting and headers. ALWAYS include the mandatory draft message if the instruction's criteria are met.)"
       }
       
       If a message contains an image, it will be provided immediately after its text description. Use the image for your analysis of that specific message.
