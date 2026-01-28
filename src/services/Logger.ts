@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { TelegramMessage, AnalysisResult } from '../types.js';
-import { escapeCSV, escapeHTML } from '../utils.js';
+import { escapeCSV, escapeHTML, flattenTelegramText } from '../utils.js';
 
 export class Logger {
   private logPath: string = 'analysis_log.csv';
@@ -41,6 +41,7 @@ export class Logger {
         .not-relevant .status-badge { background: #fdedec; color: #e74c3c; }
         .reason-box { font-style: italic; color: #5d6d7e; margin-bottom: 15px; padding-left: 10px; border-left: 3px solid #eee; }
         .action-output { background: #2c3e50; color: #ecf0f1; padding: 15px; border-radius: 5px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 0.9em; white-space: pre-wrap; overflow-x: auto; }
+        .original-text { background: #fdfefe; border: 1px solid #eee; padding: 10px; border-radius: 4px; font-size: 0.9em; color: #34495e; margin-bottom: 15px; white-space: pre-wrap; }
         .photo-container { margin-top: 15px; text-align: center; }
         .photo { max-width: 100%; max-height: 500px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .meta-id { font-weight: bold; color: #34495e; }
@@ -138,6 +139,10 @@ export class Logger {
     const actionOutputHtml = result.actionOutput ? `
             <div class="action-output">${escapeHTML(result.actionOutput)}</div>` : '';
 
+    const originalText = flattenTelegramText(msg.text);
+    const originalTextHtml = originalText ? `
+            <div class="original-text"><strong>Original:</strong> ${escapeHTML(originalText)}</div>` : '';
+
     const htmlSnippet = `
     <div class="message-card ${relevantClass}" data-date="${escapeHTML(dateStr)}">
         <div class="card-header">
@@ -147,6 +152,7 @@ export class Logger {
         <div class="card-body">
             <span class="status-badge">${relevantStr}</span>
             <div class="reason-box"><strong>Reason:</strong> ${escapeHTML(result.reason)}</div>
+            ${originalTextHtml}
             ${actionOutputHtml}
             ${photoHtml}
         </div>
