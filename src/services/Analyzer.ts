@@ -23,14 +23,14 @@ export class Analyzer {
       `Instruction: ${customPrompt}
 
       Analyze the following list of Telegram messages. For EACH message, determine if it is relevant according to the instruction.
-      You MUST strictly follow all rules and output requirements specified in the Instruction above when generating the "actionOutput".
+      You MUST strictly follow all rules and output requirements specified in the Instruction above when generating the "actionOutput". 
 
       Provide a JSON response as an ARRAY of objects, one for each message. Each object must have this format:
       {
         "id": number,
         "isRelevant": boolean,
         "reason": "string (short explanation)",
-        "actionOutput": "string (The requested output content. You MUST return a plain string here, NOT an object or array. If the instruction requires multiple pieces of information or mentions multiple roles, combine them all into this single string with clear formatting and headers. ALWAYS include the mandatory draft message if the instruction's criteria are met.)"
+        "actionOutput": "string (The requested output content. You MUST return a plain string here, NOT an object or array. If the instruction requires multiple pieces of information or mentions multiple roles, combine them all into this single string with clear formatting and headers. DO NOT OMIT ANY PART OF THE REQUESTED OUTPUT.)"
       }
       
       If a message contains an image, it will be provided immediately after its text description. Use the image for your analysis of that specific message.
