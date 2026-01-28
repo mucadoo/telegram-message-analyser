@@ -12,18 +12,28 @@ dotenv.config();
 const RESUME_PATH = 'resume.json';
 
 async function main() {
+  const isReset = process.argv.includes('--reset');
+  const args = process.argv.filter(arg => arg !== '--reset');
+
+  if (isReset) {
+    console.log('Reset flag detected. Clearing previous progress and logs...');
+    if (fs.existsSync(RESUME_PATH)) fs.unlinkSync(RESUME_PATH);
+    if (fs.existsSync('analysis_log.csv')) fs.unlinkSync('analysis_log.csv');
+    if (fs.existsSync('analysis_log.html')) fs.unlinkSync('analysis_log.html');
+  }
+
   const config: Config = {
-    exportPath: process.argv[2] || process.env.TELEGRAM_EXPORT_PATH || '',
-    customPrompt: process.argv[3] || process.env.ANALYSIS_PROMPT || '',
-    apiKey: process.argv[4] || process.env.GOOGLE_GENAI_API_KEY || '',
-    modelName: process.argv[5] || process.env.MODEL_NAME || '',
-    batchSize: parseInt(process.argv[6] || process.env.BATCH_SIZE || '10', 10),
-    waitTime: parseInt(process.argv[7] || process.env.WAIT_TIME || '5000', 10),
-    concurrencyLimit: parseInt(process.argv[8] || process.env.CONCURRENCY_LIMIT || '1', 10)
+    exportPath: args[2] || process.env.TELEGRAM_EXPORT_PATH || '',
+    customPrompt: args[3] || process.env.ANALYSIS_PROMPT || '',
+    apiKey: args[4] || process.env.GOOGLE_GENAI_API_KEY || '',
+    modelName: args[5] || process.env.MODEL_NAME || '',
+    batchSize: parseInt(args[6] || process.env.BATCH_SIZE || '10', 10),
+    waitTime: parseInt(args[7] || process.env.WAIT_TIME || '5000', 10),
+    concurrencyLimit: parseInt(args[8] || process.env.CONCURRENCY_LIMIT || '1', 10)
   };
 
   if (!config.exportPath || !config.customPrompt || !config.apiKey || !config.modelName) {
-    console.error('Usage: tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time] [concurrency_limit]');
+    console.error('Usage: tsx index.ts [path] "[prompt]" [api_key] [model_name] [batch_size] [wait_time] [concurrency_limit] [--reset]');
     console.error('Alternatively, set the following in your .env file:');
     console.error('- TELEGRAM_EXPORT_PATH');
     console.error('- ANALYSIS_PROMPT');

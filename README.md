@@ -81,8 +81,15 @@ npx tsx index.ts ./MyChat "Analyze for job openings" MY_API_KEY gemini-2.5-flash
 
 **Option 2: Using `.env` (Recommended)**
 ```bash
-npx tsx index.ts
+npm run analyze
 ```
+
+**Option 3: Resetting Progress (Start Over)**
+If you want to ignore `resume.json` and recreate your analysis logs from scratch:
+```bash
+npm run analyze:reset
+```
+*Note: This will delete your existing `resume.json`, `analysis_log.csv`, and `analysis_log.html`.*
 
 ### Configuration Parameters
 
@@ -95,6 +102,7 @@ npx tsx index.ts
 | `batch_size` | `BATCH_SIZE` | No | Messages per request (Default: `10`). |
 | `wait_time` | `WAIT_TIME` | No | Delay in ms between batches (Default: `5000`). |
 | `concurrency_limit` | `CONCURRENCY_LIMIT` | No | Simultaneous batch requests (Default: `1`). |
+| `--reset` | - | No | Ignore progress and recreate log files. |
 
 ## 💡 Prompt Engineering Examples
 
