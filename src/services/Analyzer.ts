@@ -23,6 +23,8 @@ export class Analyzer {
       `Instruction: ${customPrompt}
 
       Analyze the following list of Telegram messages. For EACH message, determine if it is relevant according to the instruction.
+      You MUST strictly follow all rules and output requirements specified in the Instruction above when generating the "actionOutput".
+
       Provide a JSON response as an ARRAY of objects, one for each message. Each object must have this format:
       {
         "id": number,
