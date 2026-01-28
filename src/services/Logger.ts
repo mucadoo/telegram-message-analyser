@@ -49,6 +49,24 @@ export class Logger {
         .control-group { display: flex; align-items: center; gap: 10px; font-size: 0.9em; font-weight: bold; color: #7f8c8d; }
         select { padding: 8px 12px; border-radius: 6px; border: 1px solid #ddd; background-color: white; color: #333; cursor: pointer; outline: none; }
         select:focus { border-color: #3498db; }
+        
+        /* Dark Mode */
+        @media (prefers-color-scheme: dark) {
+            body { background-color: #121212; color: #e0e0e0; }
+            h1 { color: #ecf0f1; border-bottom-color: #3498db; }
+            .message-card { background: #1e1e1e; border-left-color: #444; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+            .card-header { background: #252525; border-bottom-color: #333; color: #bbb; }
+            .status-badge { background: #333; }
+            .relevant .status-badge { background: #1b5e20; color: #81c784; }
+            .not-relevant .status-badge { background: #b71c1c; color: #e57373; }
+            .reason-box { color: #bdc3c7; border-left-color: #444; }
+            .action-output { background: #121212; border: 1px solid #333; }
+            .original-text { background: #252525; border-color: #333; color: #ccc; }
+            .meta-id { color: #3498db; }
+            .controls { background: #1e1e1e; border-color: #333; }
+            .control-group { color: #bbb; }
+            select { background-color: #252525; border-color: #444; color: #eee; }
+        }
     </style>
     <script>
         function filterMessages() {
