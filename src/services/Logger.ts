@@ -77,6 +77,8 @@ export class Logger {
             
             cards.forEach(card => container.appendChild(card));
         }
+
+        document.addEventListener('DOMContentLoaded', sortMessages);
     </script>
 </head>
 <body>
