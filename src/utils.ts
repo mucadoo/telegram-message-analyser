@@ -32,8 +32,9 @@ export function escapeCSV(val: string | number): string {
 /**
  * Helper to escape HTML values.
  */
-export function escapeHTML(str: string): string {
-  if (!str) return '';
+export function escapeHTML(val: any): string {
+  if (val === null || val === undefined) return '';
+  const str = String(val);
   return str.replace(/[&<>"']/g, (m) => {
     const map: any = {
       '&': '&amp;',
