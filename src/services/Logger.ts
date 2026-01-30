@@ -45,17 +45,23 @@ export class Logger {
         .photo-container { margin-top: 15px; text-align: center; }
         .photo { max-width: 100%; max-height: 500px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .meta-id { font-weight: bold; color: #34495e; }
-        .controls { background: #fff; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); display: flex; gap: 20px; align-items: center; justify-content: center; position: sticky; top: 10px; z-index: 1000; border: 1px solid #eee; }
+        .controls { background: #fff; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: center; position: sticky; top: 10px; z-index: 1000; border: 1px solid #eee; }
         .control-group { display: flex; align-items: center; gap: 10px; font-size: 0.9em; font-weight: bold; color: #7f8c8d; }
         select { padding: 8px 12px; border-radius: 6px; border: 1px solid #ddd; background-color: white; color: #333; cursor: pointer; outline: none; }
         select:focus { border-color: #3498db; }
+        
+        .resolved-toggle { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 0.85em; color: #7f8c8d; }
+        .message-card.resolved { opacity: 0.6; filter: grayscale(0.5); }
+        .message-card.resolved .card-header { background: #e9ecef; }
         
         /* Dark Mode */
         @media (prefers-color-scheme: dark) {
             body { background-color: #121212; color: #e0e0e0; }
             h1 { color: #ecf0f1; border-bottom-color: #3498db; }
             .message-card { background: #1e1e1e; border-left-color: #444; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+            .message-card.resolved { background: #1a1a1a; opacity: 0.5; }
             .card-header { background: #252525; border-bottom-color: #333; color: #bbb; }
+            .message-card.resolved .card-header { background: #222; }
             .status-badge { background: #333; }
             .relevant .status-badge { background: #1b5e20; color: #81c784; }
             .not-relevant .status-badge { background: #b71c1c; color: #e57373; }
@@ -69,17 +75,49 @@ export class Logger {
         }
     </style>
     <script>
+        const STORAGE_KEY = 'telegram_analyzer_resolved';
+
+        function getResolvedIds() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                return stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function toggleResolved(id) {
+            let ids = getResolvedIds();
+            const card = document.getElementById('card-' + id);
+            const checkbox = document.getElementById('check-' + id);
+            
+            if (checkbox.checked) {
+                if (!ids.includes(String(id))) ids.push(String(id));
+                card.classList.add('resolved');
+            } else {
+                ids = ids.filter(i => i !== String(id));
+                card.classList.remove('resolved');
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+            filterMessages();
+        }
+
         function filterMessages() {
             const filter = document.getElementById('filter').value;
+            const analyzedFilter = document.getElementById('analyzed-filter').value;
             const cards = document.querySelectorAll('.message-card');
+            
             cards.forEach(card => {
-                if (filter === 'all') {
-                    card.style.display = 'block';
-                } else if (filter === 'relevant') {
-                    card.style.display = card.classList.contains('relevant') ? 'block' : 'none';
-                } else if (filter === 'not-relevant') {
-                    card.style.display = card.classList.contains('not-relevant') ? 'block' : 'none';
-                }
+                let showRelevance = true;
+                if (filter === 'relevant') showRelevance = card.classList.contains('relevant');
+                if (filter === 'not-relevant') showRelevance = card.classList.contains('not-relevant');
+                
+                let showAnalyzed = true;
+                const isResolved = card.classList.contains('resolved');
+                if (analyzedFilter === 'analyzed') showAnalyzed = isResolved;
+                if (analyzedFilter === 'non-analyzed') showAnalyzed = !isResolved;
+                
+                card.style.display = (showRelevance && showAnalyzed) ? 'block' : 'none';
             });
         }
 
@@ -97,22 +135,44 @@ export class Logger {
             cards.forEach(card => container.appendChild(card));
         }
 
-        document.addEventListener('DOMContentLoaded', sortMessages);
+        function initResolved() {
+            const ids = getResolvedIds();
+            ids.forEach(id => {
+                const card = document.getElementById('card-' + id);
+                const checkbox = document.getElementById('check-' + id);
+                if (card) card.classList.add('resolved');
+                if (checkbox) checkbox.checked = true;
+            });
+            filterMessages();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            sortMessages();
+            initResolved();
+        });
     </script>
 </head>
 <body>
     <h1>Telegram Analysis Log</h1>
     <div class="controls">
         <div class="control-group">
-            <label for="filter">Filter:</label>
+            <label for="filter">Relevance:</label>
             <select id="filter" onchange="filterMessages()">
-                <option value="all">All Messages</option>
+                <option value="all">All</option>
                 <option value="relevant">Relevant Only</option>
                 <option value="not-relevant">Not Relevant Only</option>
             </select>
         </div>
         <div class="control-group">
-            <label for="sort">Order by Date:</label>
+            <label for="analyzed-filter">Status:</label>
+            <select id="analyzed-filter" onchange="filterMessages()">
+                <option value="all">All (Null)</option>
+                <option value="analyzed">Analyzed</option>
+                <option value="non-analyzed">Non-Analyzed</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label for="sort">Date:</label>
             <select id="sort" onchange="sortMessages()">
                 <option value="desc">Newest First</option>
                 <option value="asc">Oldest First</option>
@@ -162,10 +222,15 @@ export class Logger {
             <div class="original-text"><strong>Original:</strong> ${escapeHTML(originalText)}</div>` : '';
 
     const htmlSnippet = `
-    <div class="message-card ${relevantClass}" data-date="${escapeHTML(dateStr)}">
+    <div class="message-card ${relevantClass}" data-date="${escapeHTML(dateStr)}" id="card-${msg.id}">
         <div class="card-header">
-            <span class="meta-id">ID: ${msg.id}</span>
-            <span>${dateStr}</span>
+            <div>
+                <span class="meta-id">ID: ${msg.id}</span>
+                <span style="margin-left: 15px;">${dateStr}</span>
+            </div>
+            <label class="resolved-toggle">
+                <input type="checkbox" id="check-${msg.id}" onchange="toggleResolved('${msg.id}')"> Mark as Read
+            </label>
         </div>
         <div class="card-body">
             <span class="status-badge">${relevantStr}</span>
